@@ -1,0 +1,7 @@
+---
+# tasks file for configSync
+#
+---
+
+- include_tasks: saveConfig.yml
+- include_tasks: configSyncUsingCMD.yml

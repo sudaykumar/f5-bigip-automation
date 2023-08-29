@@ -1,0 +1,173 @@
+---
+tower_job_templates:
+
+  - playbook: "F5_checks.yml"
+    description: Runs the precheck list on F5 devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+
+  - playbook: "F5_LTM_Installation.yml"
+    description: Runs the patching on F5 LTM devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: true
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+    survey:
+      -type: text
+       question_name: Enter Image Name
+       question_description: Image Name used for patching
+       variable: ImageName
+       required: true
+       min: 0
+       max: 1024
+
+  - playbook: "F5_VCMP_Guest_Installation.yml"
+    description: Runs the patching on F5 VCMP Guest devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: true
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+    survey:
+      -type: text
+       question_name: Enter Image Name
+       question_description: Image Name used for patching
+       variable: ImageName
+       required: true
+       min: 0
+       max: 1024
+
+  - playbook: "F5_ASM_Installation.yml"
+    description: Runs the patching on F5 ASM devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: true
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+    survey:
+      -type: text
+       question_name: Enter Image Name
+       question_description: Image Name used for patching
+       variable: ImageName
+       required: true
+       min: 0
+       max: 1024
+
+  - playbook: "F5_Failover.yml"
+    description: Runs the Failover on F5 devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+  - playbook: "F5_Failover_VCMP_Guest.yml"
+    description: Runs the Failover on F5 VCMP Guest devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+ - playbook: "F5_License.yml"
+    description: Runs the License update on F5 devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+  - playbook: "F5_ASM_License.yml"
+    description: Runs the License update on F5 devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+  - playbook: "F5_Save_Sync.yml"
+    description: Runs the configuration sync on F5 devices
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+  - playbook: "F5_Postpatching_v14.yml"
+    description: Runs the postpatching update on F5 devices for v14
+    extra_vars:
+    custom_virtualenv: /opt/f5_venv/
+    job_type: run
+    survey_enabled: false
+    job_tags:
+    skip_tags:
+    ask_inventory_on_launch: true
+    allow_simultaneous: true
+    credentials:
+      - name: ServiceAccount
+        type: <Domain>
+
+---
+
+
+
+

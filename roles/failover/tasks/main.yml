@@ -1,0 +1,6 @@
+---
+# tasks file for failover
+#
+- include_tasks: failover.yml
+- include_tasks: versionchecks.yml
+

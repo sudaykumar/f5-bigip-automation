@@ -1,0 +1,11 @@
+---
+
+- name: Save the running configuration of the BIG-IP
+  bigip_config:
+    save: yes
+    provider:
+      password: "{{ Passwd }}"
+      user: "{{ user }}"
+      server: "{{ bigIPserver }}"
+      validate_certs: no
+  delegate_to: localhost

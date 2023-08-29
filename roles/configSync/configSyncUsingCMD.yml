@@ -1,0 +1,32 @@
+---
+
+- name: Collect BIG-IP device-group information
+  bigip_device_info:
+    gather_subnet:
+     - device-groups
+    provider:
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      password: "{{ Passwd }}"
+      validate_certs: no
+  delegate_to: localhost
+  register: result
+
+
+
+- set_fact:
+    syncGroupname: "{{ item.name }}"
+  loop: "{{ result.device_groups }}"
+  when: item.network_failover_enabled == 'yes'
+
+- name: Sync Config from device to group using Command
+  bigip_command:
+    commands: modify cm device-group "{{ syncGroupname }}" device modify { `uname -n` { set-sync-leader }}
+    provider:
+      password: "{{ Passwd }}"
+      user: "{{ user }}"
+      server: "{{ bigIPserver }}"
+      validate_certs: no
+    warn: no
+  delegate_to: localhost
+
