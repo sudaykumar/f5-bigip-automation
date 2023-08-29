@@ -1,0 +1,44 @@
+---
+- name: Run Big-IP Command for virtual, pool count and availability
+  bigip_command:
+    commands:
+       - tmsh list ltm pool | egrep `^ltm pool [^ ]* {` | wc -l
+       - tmsh show ltm pool | egrep Reason | grep "is available" | wc -l
+       - tmsh show ltm pool | grep Reason | grep "are down" | wc -l
+       - tmsh show ltm pool | grep Reason | grep "don't have service check" | wc -l
+       - tmsh show ltm pool detail | grep Reason | grep "Pool member is available" | wc -l
+       - tmsh list ltm virtual | egrep '^ltm virtual [^ virtual [^ ]* {' | wc -l
+       - tmsh show ltm virtual | grep Reason | grep "The virtual server is available" | wc -l
+       - tmsh show ltm virtual | grep Reason | grep "don't have service check" | wc -l
+       - tmsh show ltm virtual | grep Reason | grep "are down" | wc -l
+       - tmsh list ltm virtual | egrep 'rules' | wc -l
+       - tmsh list ltm virtual | egrep '_custom' | wc -l
+     provider:
+       password: "{{Passwd}}"
+       server: "{{ bigIPserver }}"
+       user: "{{ user }}"
+       validate_certs: no
+     warn: no
+   register: ConfigCount
+   delegate_to: localhost
+   
+
+
+- debug:
+    msg:
+      - "Number of Pools: {{ ConfigCount.stdout[0] }}"
+      - "Number of Available Pools: {{ ConfigCount.stdout[1] }}"
+      - "Number of Offline Pools: {{ ConfigCount.stdout[2] }}"
+      - "Number of Unknow  Pools: {{ ConfigCount.stdout[3] }}"
+      - "Number of Available Pool Members: {{ ConfigCount.stdout[4] }}"
+      - "Number of Virtuals: {{ ConfigCount.stdout[5] }}"
+      - "Number of Available Virtuals: {{ ConfigCount.stdout[6] }}"
+      - "Number of Unknow Virtuals: {{ ConfigCount.stdout[7] }}"
+      - "Number of Offline Virtuals: {{ ConfigCount.stdout[8] }}"
+      - "Number of Virtuals contain rule: {{ ConfigCount.stdout[9] }}"
+      - "Number of Virtuals custom rule: {{ ConfigCount.stdout[10] }}"
+
+- pause:
+    seconds: 180
+
+

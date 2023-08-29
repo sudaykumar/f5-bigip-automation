@@ -1,0 +1,8 @@
+---
+# tasks file for failover_VCMP_Guest
+
+- include_tasks: failover_vcmp_guest.yml
+- inculde_tasks: versioncheck.yml
+
+
+

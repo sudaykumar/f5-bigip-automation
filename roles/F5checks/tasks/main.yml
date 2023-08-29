@@ -1,0 +1,5 @@
+---
+# tasks file for F5checks
+
+- include_tasks: configCount.yml
+- include_tasks: f5checks.yml

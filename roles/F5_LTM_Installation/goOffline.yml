@@ -1,0 +1,15 @@
+---
+
+- name: Run Big-IP Command for sys failover offline
+  bigip_command:
+    commands:
+      - run /sys failover offline
+      - save /sys config
+    provider:
+      password: "{{ Passwd }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+  register: offlineStatus
+  delegate_to: localhost
+

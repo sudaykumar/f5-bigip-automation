@@ -1,0 +1,126 @@
+---
+
+- name: Find the volume
+  bigip_command:
+    commands: show sys software | grep 'no complete' | grep -o -m1 -e '^[HM}D[0-9]\.[0-9]'
+    provider:
+      password: "{{ Passwd }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+    warm: no
+  register: Volume
+  delegate_to: localhost
+
+- name: Name of the volume where installation will be done
+  debug:
+    msg: Name of the volume where installation will be done is "{{ Volume.stdout[0] }}"
+
+- name: Delete the volume "{{ Volume.stdout[0] }}"
+  bigip_command:
+    commands: delete sys software volume "{{ Volume.stdout[0] }}"
+    provider:
+      password: "{{ Pasword }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+    warn: no
+  register: deletevolOutput
+  delegate_to: localhost
+
+- name: pause after deleting the volume
+  pause:
+    seconds: 30
+
+- name: Big-IP installation using command module
+  bigip_command:
+    commands: install sys software hotfix "{{ ImageName }}" create-volume volume "{{ Volume.stdout[0] }}"
+    provider:
+      password: "{{ Pasword }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+    warn: no
+  register: installStatus
+  delegate_to: localhost
+
+- name: pause for one minute
+  pause:
+    seconds: 60
+
+- name: check if installation is complete
+  bigip_command:
+    commands: show sys software status | grep "{{ Volume.stdout[0] }}"
+    provider:
+      password: "{{ Pasword }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+    warn: no
+    interval: 120
+    retries: 30
+    wait_for: result[0] contains complete
+  register: installresult
+  delegate_to: localhost
+
+- name: pause for one minute
+  pause:
+    seconds: 60
+
+- name: check if Hotfix installation is complete
+  bigip_command:
+    commands: show sys software status | grep "{{ Volume.stdout[0] }}"
+    provider:
+      password: "{{ Passwd }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+    warn: no
+    internal: 60
+    retries: 10
+    wait_for: result[0] contains complete
+  register: installresult
+  delegate_to: localhost
+
+- name: Reboot the volume
+  bigip_command:
+    commands: tmsh reboot volume "{{ Volume.stdout[0] }}"
+    provider:
+      password: "{{ Passwd }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+      timeout: 1800
+    warn: no
+  register: rebootresult
+  delegate_to: localhost
+
+- name: pause for one and half min
+  pause:
+    seconds: 90
+
+- name: Wait till the Sever is up and running
+  bigip_wait:
+    timeout: 1800
+    provider:
+      password: "{{ Passwd }}"
+      server: "{{ bigIPserver }}"
+      user: "{{ user }}"
+      validate_certs: no
+  register: waitOutput
+  delegate_to: localhost
+
+- name: Save the running Configuration of bigIP server
+  bigip_config:
+    save: yes
+    provider:
+      password: "{{ Passwd }}"
+      user: "{{ user }}"
+      server: "{{ bigIPserver }}"
+      validate_certs: no
+   delegate_to: localhost
+
+    
+
+
+

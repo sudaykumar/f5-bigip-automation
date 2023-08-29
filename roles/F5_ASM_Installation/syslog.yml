@@ -1,0 +1,12 @@
+---
+
+- name: Create a syslog config
+  bigip_device_syslog:
+    include: "filter f_syslogfilter ( not (match('RestRequestSender' value(MSG))) and not (facility(local6) and level(info) and match('[ssl_acc]' value(MSG))) and not (facility(local6) and leavel(info) and match('[ssl_reg]' value(MSG))) and not (facility(local3)););destination d_udp ( udp(\"<ip>\" port(514));); log ( source(local); filter(f_syslogfilter); destination(d_udp););"
+    provider:
+      server: "{{ bigIPserver }}"
+      password: "{{ Passwd }}"
+      user: "{{ user }}"
+      validate_certs: no
+  delegate_to: localhost
+

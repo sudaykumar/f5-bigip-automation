@@ -1,0 +1,12 @@
+---
+# tasks file for F5_VCMP_Guest_Installation
+
+- include_tasks: copyConfig.yml
+- include_tasks: gofailsafe.yml
+- include_tasks: deleteTemp.yml
+- include_tasks: syslogNone.yml
+- include_tasks: saveConfig.yml
+- include_tasks: patching.yml
+- include_tasks: postpatching.yml
+- include_tasks: saveConfig.yml
+- include_tasks: configCount.yml

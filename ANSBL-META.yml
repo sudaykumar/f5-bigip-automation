@@ -1,0 +1,9 @@
+---
+
+capability:
+  - update_patch
+platform:
+  - networking
+
+
+---

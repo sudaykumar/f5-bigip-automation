@@ -1,0 +1,11 @@
+---
+
+- name: Remove the syslog config
+  bigip_device_syslog:
+    include: none
+    provider:
+      server: "{{ bigIPserver }}"
+      password: "{{ Passwd }}"
+      user: "{{ user }}"
+      validate_certs: no
+  delegate_to: localhost
