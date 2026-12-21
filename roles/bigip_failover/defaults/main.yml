@@ -1,0 +1,11 @@
+---
+# standby:        run sys failover standby
+# min_up_members: raise the vCMP guest cluster's min-up-members temporarily
+bigip_failover_method: standby
+
+# Refuse to fail over unless another device in the trust domain is on standby.
+bigip_failover_require_standby_peer: true
+
+# How long to wait for the unit to give up the active role.
+bigip_failover_retries: 30
+bigip_failover_delay: 10

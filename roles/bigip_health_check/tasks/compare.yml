@@ -1,0 +1,19 @@
+---
+# Compares bigip_health_snapshot with bigip_health_baseline.
+- name: Check for lost virtual servers and pools
+  ansible.builtin.assert:
+    that:
+      - lost_virtual_servers | length == 0
+      - lost_pools | length == 0
+    success_msg: Everything that was available before is still available.
+    fail_msg: >-
+      No longer available - virtual servers: {{ lost_virtual_servers | join(', ') | default('none', true) }};
+      pools: {{ lost_pools | join(', ') | default('none', true) }}
+  vars:
+    lost_virtual_servers: >-
+      {{ bigip_health_baseline.virtual_servers.available
+         | difference(bigip_health_snapshot.virtual_servers.available) }}
+    lost_pools: >-
+      {{ bigip_health_baseline.pools.available
+         | difference(bigip_health_snapshot.pools.available) }}
+  ignore_errors: "{{ not (bigip_health_check_fail_on_regression | bool) }}"

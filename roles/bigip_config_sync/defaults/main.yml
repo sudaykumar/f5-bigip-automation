@@ -1,0 +1,6 @@
+---
+# Device group to synchronize. Empty selects the only sync-failover group.
+bigip_config_sync_device_group: ""
+
+# Overwrite the group's configuration when several units have pending changes.
+bigip_config_sync_overwrite: false

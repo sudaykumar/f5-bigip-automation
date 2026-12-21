@@ -1,0 +1,55 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Read the traffic group and VLAN MAC addresses
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - list cm traffic-group {{ bigip_mac_masquerade_traffic_group }} mac
+      - show net vlan
+    provider: "{{ bigip_provider }}"
+  register: bigip_mac_masquerade_current
+
+- name: Find the current and source MAC addresses
+  ansible.builtin.set_fact:
+    bigip_mac_masquerade_existing: >-
+      {{ bigip_mac_masquerade_current.stdout[0]
+         | regex_search('mac[ ]+([0-9A-Fa-f:]{17})', '\1') | default([''], true) | first }}
+    bigip_mac_masquerade_source: >-
+      {{ bigip_mac_masquerade_current.stdout[1]
+         | regex_search('Mac Address [(]True[)][ ]+([0-9A-Fa-f:]{17})', '\1') | default([''], true) | first }}
+
+- name: Report why nothing will change
+  ansible.builtin.debug:
+    msg: >-
+      Skipped: state is {{ bigip_failover_state }}, current masquerade MAC is
+      {{ bigip_mac_masquerade_existing | default('none', true) }}.
+  when: bigip_failover_state != 'ACTIVE' or bigip_mac_masquerade_existing | length > 0
+
+- name: Configure MAC masquerading on the active unit
+  when:
+    - bigip_failover_state == 'ACTIVE'
+    - bigip_mac_masquerade_existing | length == 0
+  block:
+    - name: Check that a MAC address is available
+      ansible.builtin.assert:
+        that: (bigip_mac_masquerade_address or bigip_mac_masquerade_source) | length == 17
+        fail_msg: No VLAN MAC address was found. Set bigip_mac_masquerade_address.
+        quiet: true
+
+    - name: Set the masquerade MAC address
+      f5networks.f5_modules.bigip_device_traffic_group:
+        name: "{{ bigip_mac_masquerade_traffic_group }}"
+        mac_address: "{{ bigip_mac_masquerade_address or derived_mac }}"
+        provider: "{{ bigip_provider }}"
+      vars:
+        first_octet: "{{ bigip_mac_masquerade_source[:2] | int(base=16) }}"
+        local_octet: "{{ first_octet | int + (2 if (first_octet | int // 2) % 2 == 0 else 0) }}"
+        derived_mac: "{{ '%02x' | format(local_octet | int) }}{{ bigip_mac_masquerade_source[2:] | lower }}"
+
+    - name: Save the running configuration
+      f5networks.f5_modules.bigip_config:
+        save: true
+        provider: "{{ bigip_provider }}"

@@ -1,0 +1,6 @@
+---
+bigip_mac_masquerade_traffic_group: traffic-group-1
+
+# MAC address to use. Empty derives one from the first VLAN's MAC address by
+# setting the locally administered bit.
+bigip_mac_masquerade_address: ""

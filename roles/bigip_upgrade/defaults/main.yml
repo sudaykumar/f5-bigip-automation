@@ -1,0 +1,45 @@
+---
+# Required: ISO file name of the base image or hotfix, already on the device.
+bigip_upgrade_image: ""
+
+# local:     the image is in /shared/images on the device itself
+# vcmp_host: the image is on the vCMP host and shared with the guest
+bigip_upgrade_image_source: local
+
+# Volume to install on. Empty uses the first inactive volume. The volume is
+# OVERWRITTEN, so it can no longer be used to roll back to what it held.
+bigip_upgrade_volume: ""
+
+# offline:        force the unit offline during the upgrade
+# min_up_members: isolate a vCMP guest with its cluster min-up-members setting
+# none:           do not isolate the unit
+bigip_upgrade_isolation: offline
+
+# Units in any other state are skipped. For a standalone device, set
+# bigip_upgrade_require_standby to false and expect an outage.
+bigip_upgrade_require_standby: true
+bigip_upgrade_allowed_states:
+  - STANDBY
+
+# Copy the UCS backup to the control node. UCS files contain private keys.
+bigip_upgrade_fetch_ucs: false
+bigip_upgrade_backup_dir: "{{ playbook_dir }}/../../backups"
+
+# Files removed before the upgrade.
+bigip_upgrade_cleanup_paths:
+  - /config/monitors/*.swp
+  - /config/.bigip.conf*
+  - /config/.bigip_base.conf*
+
+# Remove the custom syslog "include" before the upgrade and set it to this value
+# afterwards. Empty leaves syslog alone.
+bigip_upgrade_syslog_include: ""
+
+# Run the bigip_baseline role after the upgrade.
+bigip_upgrade_apply_baseline: false
+
+# Time limits and delays, in seconds.
+bigip_upgrade_install_timeout: 5400
+bigip_upgrade_reboot_delay: 90
+bigip_upgrade_boot_timeout: 3600
+bigip_upgrade_settle_time: 180

@@ -1,0 +1,23 @@
+---
+# Connection settings. Override these in inventory, Ansible Vault or AWX.
+bigip_host: "{{ ansible_host | default(inventory_hostname) }}"
+bigip_port: 443
+bigip_username: "{{ lookup('ansible.builtin.env', 'BIGIP_USERNAME') }}"
+bigip_password: "{{ lookup('ansible.builtin.env', 'BIGIP_PASSWORD') }}"
+bigip_validate_certs: true
+bigip_timeout: 300
+
+bigip_provider:
+  server: "{{ bigip_host }}"
+  server_port: "{{ bigip_port }}"
+  user: "{{ bigip_username }}"
+  password: "{{ bigip_password }}"
+  validate_certs: "{{ bigip_validate_certs }}"
+  timeout: "{{ bigip_timeout }}"
+
+# bigip_command succeeds even when tmsh prints an error, so tasks check for these.
+bigip_tmsh_error_regex: "(Syntax Error|Data Input Error|Unexpected Error|[0-9a-fA-F]{8}:3:)"
+
+# Value that is deliberately higher than any guest's slot count, which makes the
+# cluster report a failure and gives up the active role.
+bigip_min_up_members_isolation_value: 10

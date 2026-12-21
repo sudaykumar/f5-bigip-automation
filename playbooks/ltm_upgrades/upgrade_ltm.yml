@@ -1,0 +1,13 @@
+---
+# Forces the standby unit offline, upgrades it, then brings it back online.
+- name: Upgrade standby BIG-IP LTM devices
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    bigip_upgrade_isolation: offline
+  roles:
+    - role: bigip_upgrade

@@ -1,0 +1,72 @@
+---
+- name: Check the failover method
+  ansible.builtin.assert:
+    that: bigip_failover_method in ['standby', 'min_up_members']
+    quiet: true
+
+- name: Check for a standby peer
+  when: bigip_failover_require_standby_peer | bool
+  block:
+    - name: Read device states
+      f5networks.f5_modules.bigip_device_info:
+        gather_subset:
+          - devices
+        provider: "{{ bigip_provider }}"
+      register: bigip_failover_devices
+
+    - name: Stop if no peer can take over
+      ansible.builtin.assert:
+        that: >-
+          bigip_failover_devices.devices | default([])
+          | selectattr('self', 'defined')
+          | rejectattr('self', 'equalto', 'yes')
+          | selectattr('failover_state', 'defined')
+          | selectattr('failover_state', 'equalto', 'standby')
+          | list | length > 0
+        fail_msg: No standby peer was found, so failing over would cause an outage.
+        quiet: true
+
+- name: Fail over with the standby command
+  when: bigip_failover_method == 'standby'
+  block:
+    - name: Switch to standby
+      f5networks.f5_modules.bigip_command:
+        commands:
+          - run sys failover standby
+        warn: false
+        provider: "{{ bigip_provider }}"
+      register: bigip_failover_result
+      failed_when: >-
+        bigip_failover_result is failed or
+        (bigip_failover_result.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+
+    - name: Wait for the unit to leave the active state
+      ansible.builtin.include_tasks: wait_not_active.yml
+
+- name: Fail over with min-up-members
+  when: bigip_failover_method == 'min_up_members'
+  block:
+    - name: Raise min-up-members
+      ansible.builtin.include_role:
+        name: bigip_common
+        tasks_from: isolate_cluster
+
+    - name: Wait for the unit to leave the active state
+      ansible.builtin.include_tasks: wait_not_active.yml
+  always:
+    - name: Restore min-up-members
+      ansible.builtin.include_role:
+        name: bigip_common
+        tasks_from: restore_cluster
+      when:
+        - bigip_original_min_up_members | default('') | string | length > 0
+        - bigip_original_min_up_members | string != bigip_min_up_members_isolation_value | string
+
+- name: Read the final failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "Failover complete. State is now {{ bigip_failover_state }}."

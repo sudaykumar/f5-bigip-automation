@@ -1,0 +1,13 @@
+---
+- name: Wait until the unit is no longer active
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show cm failover-status
+    provider: "{{ bigip_provider }}"
+  register: bigip_failover_status
+  until:
+    - bigip_failover_status is succeeded
+    - bigip_failover_status.stdout[0] is search('(?m)^Status[ ]+[A-Z]')
+    - bigip_failover_status.stdout[0] is not search('(?m)^Status[ ]+ACTIVE')
+  retries: "{{ bigip_failover_retries }}"
+  delay: "{{ bigip_failover_delay }}"

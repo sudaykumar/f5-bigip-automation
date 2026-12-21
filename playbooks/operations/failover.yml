@@ -1,0 +1,14 @@
+---
+# Moves traffic from the active unit to its peer. Other units are skipped.
+- name: Fail over the active BIG-IP
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  # No "serial" here: every unit's state must be read before one fails over, or a
+  # pair could fail over twice.
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    bigip_failover_method: standby
+  roles:
+    - role: bigip_failover

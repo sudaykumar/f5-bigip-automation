@@ -1,0 +1,22 @@
+---
+# Included in the report file name: <host>-<label>.json
+bigip_health_check_label: health
+
+# Directory for JSON reports on the control node. Empty disables reports.
+bigip_health_check_report_dir: "{{ playbook_dir }}/../../reports"
+
+# Path to an earlier report. When set, results are compared with it.
+bigip_health_check_baseline_file: ""
+
+# Fail when a virtual server or pool that was available before no longer is.
+bigip_health_check_fail_on_regression: true
+
+# Extra command output stored in the report.
+bigip_health_check_commands:
+  - show sys version
+  - show sys software status
+  - show net interface
+  - list sys sshd
+  - list sys httpd max-clients
+  - list sys db provision.extramb
+  - run util bash -c "ntpq -pn"

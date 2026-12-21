@@ -1,0 +1,68 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Decide whether to upgrade this unit
+  ansible.builtin.set_fact:
+    bigip_upgrade_eligible: >-
+      {{ not (bigip_upgrade_require_standby | bool)
+         or bigip_failover_state in bigip_upgrade_allowed_states }}
+
+- name: Report a skipped unit
+  ansible.builtin.debug:
+    msg: >-
+      Skipped: state is {{ bigip_failover_state }}. Only units in these states
+      are upgraded: {{ bigip_upgrade_allowed_states | join(', ') }}.
+  when: not (bigip_upgrade_eligible | bool)
+
+- name: Upgrade the unit
+  when: bigip_upgrade_eligible | bool
+  block:
+    - name: Record that the unit is not isolated yet
+      ansible.builtin.set_fact:
+        bigip_upgrade_isolated: false
+
+    - name: Validate the request
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Record health before the upgrade
+      ansible.builtin.include_role:
+        name: bigip_health_check
+      vars:
+        bigip_health_check_label: pre-upgrade
+        bigip_health_check_baseline_file: ""
+
+    - name: Keep the snapshot for comparison
+      ansible.builtin.set_fact:
+        bigip_health_baseline: "{{ bigip_health_snapshot }}"
+
+    - name: Back up the configuration
+      ansible.builtin.include_tasks: backup.yml
+
+    - name: Prepare the unit
+      ansible.builtin.include_tasks: prepare.yml
+
+    - name: Install the image and reboot
+      ansible.builtin.include_tasks: install.yml
+
+    - name: Return the unit to service
+      ansible.builtin.include_tasks: finalize.yml
+  rescue:
+    - name: Report the failure
+      ansible.builtin.fail:
+        msg: "{{ summary + (isolated_help if bigip_upgrade_isolated | default(false) | bool else []) }}"
+      vars:
+        summary:
+          - "The upgrade stopped at: {{ ansible_failed_task.name | default('unknown task') }}"
+          - "{{ ansible_failed_result.msg | default('No message was returned.') }}"
+          - "Device output: {{ ansible_failed_result.stdout | default([]) | select | join(' ') | default('none', true) }}"
+        isolated_help:
+          - The unit is still isolated from traffic. Check it before you undo this.
+          - >-
+            {{ "To undo: tmsh run sys failover online" if bigip_upgrade_isolation == 'offline'
+               else "To undo: tmsh modify sys cluster default min-up-members "
+                    ~ bigip_original_min_up_members | default('ORIGINAL_VALUE')
+                    ~ " min-up-members-enabled "
+                    ~ bigip_original_min_up_members_enabled | default('ORIGINAL_VALUE') }}

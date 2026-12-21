@@ -1,0 +1,15 @@
+---
+- name: Restore the original min-up-members settings
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - >-
+        modify sys cluster default
+        min-up-members {{ bigip_original_min_up_members }}
+        min-up-members-enabled {{ bigip_original_min_up_members_enabled }}
+      - save sys config
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_common_restore
+  failed_when: >-
+    bigip_common_restore is failed or
+    (bigip_common_restore.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)

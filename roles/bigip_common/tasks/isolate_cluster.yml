@@ -1,0 +1,52 @@
+---
+# Records the cluster min-up-members settings, then raises the value so the
+# guest gives up traffic. restore_cluster.yml puts the settings back.
+- name: Read cluster min-up-members settings
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - list sys cluster default min-up-members
+      - list sys cluster default min-up-members-enabled
+    provider: "{{ bigip_provider }}"
+  register: bigip_common_cluster
+
+- name: Record the original cluster settings
+  ansible.builtin.set_fact:
+    bigip_original_min_up_members: >-
+      {{ bigip_restore_min_up_members
+         | default(bigip_common_cluster.stdout[0]
+                   | regex_search('min-up-members[ ]+([0-9]+)', '\1')
+                   | default([''], true) | first, true) }}
+    bigip_original_min_up_members_enabled: >-
+      {{ bigip_restore_min_up_members_enabled
+         | default(bigip_common_cluster.stdout[1]
+                   | regex_search('min-up-members-enabled[ ]+([a-z]+)', '\1')
+                   | default([''], true) | first, true) }}
+
+- name: Check that the original settings are usable
+  ansible.builtin.assert:
+    that:
+      - bigip_original_min_up_members | string | length > 0
+      - bigip_original_min_up_members_enabled | string | length > 0
+      - bigip_original_min_up_members | string != bigip_min_up_members_isolation_value | string
+    fail_msg: >-
+      The cluster settings could not be read, or are still raised from an earlier
+      failed run. Set bigip_restore_min_up_members and
+      bigip_restore_min_up_members_enabled to the correct original values.
+    success_msg: >-
+      Original values: min-up-members {{ bigip_original_min_up_members }},
+      min-up-members-enabled {{ bigip_original_min_up_members_enabled }}
+
+- name: Raise min-up-members
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - >-
+        modify sys cluster default
+        min-up-members {{ bigip_min_up_members_isolation_value }}
+        min-up-members-enabled yes
+      - save sys config
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_common_isolate
+  failed_when: >-
+    bigip_common_isolate is failed or
+    (bigip_common_isolate.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)

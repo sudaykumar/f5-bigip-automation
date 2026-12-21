@@ -1,0 +1,41 @@
+---
+- name: Remove temporary files
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - run util bash -c "rm -f {{ bigip_upgrade_cleanup_paths | join(' ') }}"
+    warn: false
+    provider: "{{ bigip_provider }}"
+  when: bigip_upgrade_cleanup_paths | length > 0
+
+- name: Remove the custom syslog configuration
+  f5networks.f5_modules.bigip_device_syslog:
+    include: none
+    provider: "{{ bigip_provider }}"
+  when: bigip_upgrade_syslog_include | length > 0
+
+- name: Record that the unit is about to be isolated
+  ansible.builtin.set_fact:
+    bigip_upgrade_isolated: "{{ bigip_upgrade_isolation != 'none' }}"
+
+- name: Force the unit offline
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - run sys failover offline
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_offline
+  failed_when: >-
+    bigip_upgrade_offline is failed or
+    (bigip_upgrade_offline.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+  when: bigip_upgrade_isolation == 'offline'
+
+- name: Isolate the vCMP guest
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: isolate_cluster
+  when: bigip_upgrade_isolation == 'min_up_members'
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"

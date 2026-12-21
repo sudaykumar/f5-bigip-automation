@@ -1,0 +1,49 @@
+---
+- name: Set the backup name
+  ansible.builtin.set_fact:
+    bigip_upgrade_ucs_name: "pre-upgrade-{{ inventory_hostname }}-{{ now(utc=true).strftime('%Y%m%d-%H%M%S') }}.ucs"
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"
+
+- name: Create a UCS backup on the device
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - save sys ucs {{ bigip_upgrade_ucs_name }}
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_ucs
+  failed_when: >-
+    bigip_upgrade_ucs is failed or
+    (bigip_upgrade_ucs.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+
+- name: Check that the backup exists
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - run util bash -c "ls -l /var/local/ucs/{{ bigip_upgrade_ucs_name }}"
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_ucs_file
+  failed_when: >-
+    bigip_upgrade_ucs_file is failed or
+    'No such file' in (bigip_upgrade_ucs_file.stdout | default([]) | join(' ')) or
+    bigip_upgrade_ucs_name not in (bigip_upgrade_ucs_file.stdout | default([]) | join(' '))
+
+- name: Copy the backup to the control node
+  when: bigip_upgrade_fetch_ucs | bool
+  block:
+    - name: Create the backup directory
+      ansible.builtin.file:
+        path: "{{ bigip_upgrade_backup_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Download the UCS file
+      f5networks.f5_modules.bigip_ucs_fetch:
+        src: "{{ bigip_upgrade_ucs_name }}"
+        dest: "{{ bigip_upgrade_backup_dir }}/{{ bigip_upgrade_ucs_name }}"
+        create_on_missing: false
+        fail_on_missing: true
+        provider: "{{ bigip_provider }}"

@@ -1,0 +1,10 @@
+---
+- name: Check that credentials are set
+  ansible.builtin.assert:
+    that:
+      - bigip_username | length > 0
+      - bigip_password | length > 0
+    fail_msg: >-
+      Set bigip_username and bigip_password in Ansible Vault, or export
+      BIGIP_USERNAME and BIGIP_PASSWORD. See README.md.
+    quiet: true

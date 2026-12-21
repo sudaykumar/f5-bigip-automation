@@ -1,0 +1,23 @@
+# Local inventory and credentials
+inventory/hosts.yml
+inventory/group_vars/**/vault.yml
+.vault_pass*
+
+# Output: may contain device details and private keys
+reports/
+backups/
+*.ucs
+*.key
+*.pem
+*.p12
+*.pfx
+*.iso
+*.retry
+*.log
+
+# Tooling
+collections/
+.ansible/
+.venv/
+venv/
+__pycache__/

@@ -1,0 +1,12 @@
+---
+# Reactivation reloads the configuration, so run it on standby units or in a window.
+- name: Reactivate the BIG-IP license
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - role: bigip_license

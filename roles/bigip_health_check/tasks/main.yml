@@ -1,0 +1,93 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Collect virtual server, pool and software status
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - virtual-servers
+      - ltm-pools
+      - software-volumes
+    provider: "{{ bigip_provider }}"
+  register: bigip_health_check_info
+
+- name: Collect additional command output
+  f5networks.f5_modules.bigip_command:
+    commands: "{{ bigip_health_check_commands }}"
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_health_check_output
+  when: bigip_health_check_commands | length > 0
+
+- name: Build the health snapshot
+  ansible.builtin.set_fact:
+    bigip_health_snapshot:
+      host: "{{ inventory_hostname }}"
+      label: "{{ bigip_health_check_label }}"
+      collected_at: "{{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}"
+      failover_state: "{{ bigip_failover_state }}"
+      version: "{{ (volumes | selectattr('active', 'equalto', 'yes') | first | default({})).version | default('unknown') }}"
+      virtual_servers:
+        total: "{{ virtuals | length }}"
+        available: "{{ virtuals | selectattr('availability_status', 'equalto', 'available') | map(attribute='full_path') | list }}"
+        offline: "{{ virtuals | selectattr('availability_status', 'equalto', 'offline') | map(attribute='full_path') | list }}"
+        unknown: "{{ virtuals | selectattr('availability_status', 'equalto', 'unknown') | map(attribute='full_path') | list }}"
+        with_irules: "{{ virtuals | selectattr('irules', 'defined') | selectattr('irules') | list | length }}"
+      pools:
+        total: "{{ pools | length }}"
+        available: "{{ pools | selectattr('availability_status', 'equalto', 'available') | map(attribute='full_path') | list }}"
+        offline: "{{ pools | selectattr('availability_status', 'equalto', 'offline') | map(attribute='full_path') | list }}"
+        unknown: "{{ pools | selectattr('availability_status', 'equalto', 'unknown') | map(attribute='full_path') | list }}"
+        available_members: "{{ pools | map(attribute='available_member_count', default=0) | map('int') | sum }}"
+      commands: "{{ dict(bigip_health_check_commands | zip(bigip_health_check_output.stdout | default([]))) }}"
+  vars:
+    virtuals: >-
+      {{ bigip_health_check_info.virtual_servers | default([])
+         | selectattr('availability_status', 'defined') | list }}
+    pools: >-
+      {{ bigip_health_check_info.ltm_pools | default([])
+         | selectattr('availability_status', 'defined') | list }}
+    volumes: "{{ bigip_health_check_info.software_volumes | default([]) }}"
+
+- name: Show the health summary
+  ansible.builtin.debug:
+    msg:
+      - "Version: {{ bigip_health_snapshot.version }} ({{ bigip_health_snapshot.failover_state }})"
+      - >-
+        Virtual servers: {{ bigip_health_snapshot.virtual_servers.total }} total,
+        {{ bigip_health_snapshot.virtual_servers.available | length }} available,
+        {{ bigip_health_snapshot.virtual_servers.offline | length }} offline,
+        {{ bigip_health_snapshot.virtual_servers.unknown | length }} unknown,
+        {{ bigip_health_snapshot.virtual_servers.with_irules }} with iRules
+      - >-
+        Pools: {{ bigip_health_snapshot.pools.total }} total,
+        {{ bigip_health_snapshot.pools.available | length }} available,
+        {{ bigip_health_snapshot.pools.offline | length }} offline,
+        {{ bigip_health_snapshot.pools.unknown | length }} unknown,
+        {{ bigip_health_snapshot.pools.available_members }} members available
+
+- name: Write the report
+  when: bigip_health_check_report_dir | length > 0
+  block:
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ bigip_health_check_report_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Save the snapshot as JSON
+      ansible.builtin.copy:
+        content: "{{ bigip_health_snapshot | to_nice_json }}\n"
+        dest: "{{ bigip_health_check_report_dir }}/{{ inventory_hostname }}-{{ bigip_health_check_label }}.json"
+        mode: "0640"
+
+- name: Load the baseline report
+  ansible.builtin.set_fact:
+    bigip_health_baseline: "{{ lookup('ansible.builtin.file', bigip_health_check_baseline_file) | from_json }}"
+  when: bigip_health_check_baseline_file | length > 0
+
+- name: Compare with the baseline
+  ansible.builtin.include_tasks: compare.yml
+  when: bigip_health_check_baseline_file | length > 0

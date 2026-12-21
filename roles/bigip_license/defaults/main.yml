@@ -1,0 +1,7 @@
+---
+# Proxy the control node uses to reach the F5 license server, for example
+# http://proxy.example.com:8080. Empty means a direct connection.
+bigip_license_https_proxy: ""
+
+# Set to true to accept the F5 end user license agreement.
+bigip_license_accept_eula: false

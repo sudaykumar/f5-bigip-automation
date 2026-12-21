@@ -1,0 +1,162 @@
+---
+# Example AWX / Automation Controller job templates, in the format used by the
+# infra.controller_configuration collection. Replace the organization, project,
+# inventory and credential names with yours. The credential must supply
+# bigip_username and bigip_password as extra variables.
+controller_templates:
+  - name: BIG-IP - health check
+    description: Record device health and virtual server/pool availability
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/health_check.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - upgrade ltm
+    description: Upgrade standby LTM devices
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/ltm_upgrades/upgrade_ltm.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+    survey_enabled: true
+    survey_spec:
+      name: Upgrade settings
+      description: Image to install
+      spec:
+        - type: text
+          question_name: Image file name
+          question_description: ISO file name already present on the device
+          variable: bigip_upgrade_image
+          required: true
+          min: 1
+          max: 255
+  - name: BIG-IP - upgrade asm
+    description: Upgrade standby ASM / Advanced WAF devices
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/asm_upgrades/upgrade_asm.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+    survey_enabled: true
+    survey_spec:
+      name: Upgrade settings
+      description: Image to install
+      spec:
+        - type: text
+          question_name: Image file name
+          question_description: ISO file name already present on the device
+          variable: bigip_upgrade_image
+          required: true
+          min: 1
+          max: 255
+  - name: BIG-IP - upgrade vcmp guest
+    description: Upgrade standby vCMP guests
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/ltm_upgrades/upgrade_vcmp_guest.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+    survey_enabled: true
+    survey_spec:
+      name: Upgrade settings
+      description: Image to install
+      spec:
+        - type: text
+          question_name: Image file name
+          question_description: ISO file name already present on the device
+          variable: bigip_upgrade_image
+          required: true
+          min: 1
+          max: 255
+  - name: BIG-IP - failover
+    description: Fail over the active device
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/failover.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - failover vcmp guest
+    description: Fail over the active vCMP guest
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/failover_vcmp_guest.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - config sync
+    description: Synchronize configuration to the device group
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/config_sync.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - renew license
+    description: Reactivate the device license
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/renew_license.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - apply baseline
+    description: Apply the configuration baseline
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/apply_baseline.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - mac masquerade
+    description: Configure MAC masquerading
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/operations/mac_masquerade.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    allow_simultaneous: false

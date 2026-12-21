@@ -1,0 +1,9 @@
+---
+# Settings for every BIG-IP. All options are listed in roles/*/defaults/main.yml.
+# Keep credentials out of this file: use vault.yml or environment variables.
+
+# Management port. Single-NIC Virtual Edition deployments usually use 8443.
+bigip_port: 443
+
+# Set to false only if your devices still use self-signed certificates.
+bigip_validate_certs: true

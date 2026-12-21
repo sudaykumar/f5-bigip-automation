@@ -1,0 +1,53 @@
+---
+# async limits the run time, because the module itself waits without a limit.
+- name: Install the image
+  f5networks.f5_modules.bigip_software_install:
+    image: "{{ bigip_upgrade_image if bigip_upgrade_image_source == 'local' else omit }}"
+    block_device_image: "{{ bigip_upgrade_image if bigip_upgrade_image_source == 'vcmp_host' else omit }}"
+    type: "{{ 'standard' if bigip_upgrade_image_source == 'local' else 'vcmp' }}"
+    volume: "{{ bigip_upgrade_target_volume }}"
+    state: installed
+    provider: "{{ bigip_provider }}"
+  async: "{{ bigip_upgrade_install_timeout }}"
+  poll: 30
+
+- name: Reboot to the new volume
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - reboot volume {{ bigip_upgrade_target_volume }}
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_reboot
+  failed_when: >-
+    bigip_upgrade_reboot is failed or
+    (bigip_upgrade_reboot.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+
+- name: Wait for the shutdown to begin
+  ansible.builtin.pause:
+    seconds: "{{ bigip_upgrade_reboot_delay }}"
+
+- name: Wait for the unit to come back
+  f5networks.f5_modules.bigip_wait:
+    timeout: "{{ bigip_upgrade_boot_timeout }}"
+    sleep: 10
+    provider: "{{ bigip_provider }}"
+
+- name: Read the active volume
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - software-volumes
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_booted
+  retries: 10
+  delay: 30
+  until: bigip_upgrade_booted is succeeded
+
+- name: Check that the unit booted from the new volume
+  ansible.builtin.assert:
+    that: bigip_upgrade_target_volume in active_volumes
+    fail_msg: "The unit is running from {{ active_volumes | join(', ') }}, not {{ bigip_upgrade_target_volume }}."
+    quiet: true
+  vars:
+    active_volumes: >-
+      {{ bigip_upgrade_booted.software_volumes | selectattr('active', 'equalto', 'yes')
+         | map(attribute='name') | map('regex_replace', '/.*$', '') | unique | list }}

@@ -1,0 +1,13 @@
+---
+# Upgrades the standby unit without forcing it offline first.
+- name: Upgrade standby BIG-IP ASM / Advanced WAF devices
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    bigip_upgrade_isolation: none
+  roles:
+    - role: bigip_upgrade

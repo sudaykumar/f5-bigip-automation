@@ -1,0 +1,47 @@
+---
+- name: Check that the EULA was accepted
+  ansible.builtin.assert:
+    that: bigip_license_accept_eula | bool
+    fail_msg: Read the F5 EULA, then set bigip_license_accept_eula to true.
+    quiet: true
+
+- name: Back up the current license file
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - run util bash -c "cp /config/bigip.license /config/bigip.license.{{ now(utc=true).strftime('%Y%m%d-%H%M%S') }}"
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_license_backup
+  failed_when: >-
+    bigip_license_backup is failed or
+    (bigip_license_backup.stdout | default([]) | join(' ')) is search('cannot|' ~ bigip_tmsh_error_regex)
+
+- name: Read the registration key
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show sys license
+    provider: "{{ bigip_provider }}"
+  register: bigip_license_current
+  no_log: true
+
+- name: Extract the registration key
+  ansible.builtin.set_fact:
+    bigip_license_registration_key: >-
+      {{ bigip_license_current.stdout[0]
+         | regex_search('Registration Key[ ]+([A-Za-z0-9-]+)', '\1', ignorecase=true)
+         | default([''], true) | first }}
+  no_log: true
+
+- name: Check that a registration key was found
+  ansible.builtin.assert:
+    that: bigip_license_registration_key | length > 0
+    fail_msg: No registration key was found on the device.
+    quiet: true
+
+- name: Reactivate the license
+  f5networks.f5_modules.bigip_device_license:
+    license_key: "{{ bigip_license_registration_key }}"
+    state: latest
+    accept_eula: "{{ bigip_license_accept_eula }}"
+    provider: "{{ bigip_provider }}"
+  environment: "{{ {'https_proxy': bigip_license_https_proxy} if bigip_license_https_proxy | length > 0 else {} }}"

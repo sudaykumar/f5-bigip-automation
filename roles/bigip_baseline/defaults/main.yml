@@ -1,0 +1,29 @@
+---
+# Every setting is optional. An empty value leaves the device unchanged.
+
+# Login banner for SSH and the web interface.
+bigip_baseline_banner: ""
+
+# SSH server algorithms. This replaces the existing sshd "include" setting.
+# Check that your SSH clients support the values before you use them. Example:
+# bigip_baseline_sshd_include: |
+#   Ciphers aes256-ctr,aes192-ctr,aes128-ctr
+#   MACs hmac-sha2-512,hmac-sha2-256
+#   KexAlgorithms ecdh-sha2-nistp521,ecdh-sha2-nistp384,ecdh-sha2-nistp256
+bigip_baseline_sshd_include: ""
+
+# Web interface idle timeout in seconds, and maximum httpd clients.
+bigip_baseline_httpd_idle_timeout: ""
+bigip_baseline_httpd_max_clients: ""
+
+# Set to true to turn off the setup wizard, or automatic update checks.
+bigip_baseline_disable_setup_wizard: false
+bigip_baseline_disable_update_check: false
+
+# System database values. Example:
+# bigip_baseline_db_variables:
+#   - key: ui.system.preferences.recordsperscreen
+#     value: "25"
+#   - key: log.ssl.level
+#     value: Error
+bigip_baseline_db_variables: []

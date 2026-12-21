@@ -1,0 +1,72 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - bigip_upgrade_image | length > 0
+      - bigip_upgrade_image_source in ['local', 'vcmp_host']
+      - bigip_upgrade_isolation in ['offline', 'min_up_members', 'none']
+    fail_msg: >-
+      Set bigip_upgrade_image, and check bigip_upgrade_image_source and
+      bigip_upgrade_isolation.
+    quiet: true
+
+- name: Read software images and volumes
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - software-images
+      - software-hotfixes
+      - software-volumes
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_software
+
+- name: Read images shared by the vCMP host
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - list sys software block-device-image
+      - list sys software block-device-hotfix
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_host_images
+  when: bigip_upgrade_image_source == 'vcmp_host'
+
+- name: Check that the image is available
+  ansible.builtin.assert:
+    that: >-
+      bigip_upgrade_image in (bigip_upgrade_host_images.stdout | join(' '))
+      if bigip_upgrade_image_source == 'vcmp_host'
+      else bigip_upgrade_image in local_images
+    fail_msg: >-
+      {{ bigip_upgrade_image }} was not found. Copy it to /shared/images on the
+      {{ 'vCMP host' if bigip_upgrade_image_source == 'vcmp_host' else 'device' }}
+      and verify its checksum.
+    quiet: true
+  vars:
+    local_images: >-
+      {{ (bigip_upgrade_software.software_images | default([], true)
+          + bigip_upgrade_software.software_hotfixes | default([], true))
+         | map(attribute='name') | list }}
+
+# On multi-slot systems volume names end in the slot, for example HD1.2/1.
+- name: Select the target volume
+  ansible.builtin.set_fact:
+    bigip_upgrade_active_volume: "{{ active | first | default('') }}"
+    bigip_upgrade_target_volume: >-
+      {{ bigip_upgrade_volume
+         or (volumes | map(attribute='name') | map('regex_replace', '/.*$', '')
+             | unique | difference(active) | sort | first | default('')) }}
+  vars:
+    volumes: "{{ bigip_upgrade_software.software_volumes | default([]) }}"
+    active: >-
+      {{ volumes | selectattr('active', 'equalto', 'yes') | map(attribute='name')
+         | map('regex_replace', '/.*$', '') | unique | list }}
+
+- name: Check the target volume
+  ansible.builtin.assert:
+    that:
+      - bigip_upgrade_target_volume | length > 0
+      - bigip_upgrade_target_volume != bigip_upgrade_active_volume
+    fail_msg: >-
+      No usable target volume. Set bigip_upgrade_volume to a volume other than the
+      active one ({{ bigip_upgrade_active_volume }}), for example HD1.2.
+    success_msg: >-
+      Installing {{ bigip_upgrade_image }} on {{ bigip_upgrade_target_volume }}.
+      The active volume is {{ bigip_upgrade_active_volume }}.

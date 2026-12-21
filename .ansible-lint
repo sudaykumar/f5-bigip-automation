@@ -1,0 +1,8 @@
+---
+profile: moderate
+exclude_paths:
+  - collections/
+  - awx/
+skip_list:
+  # Connection settings are shared by all roles, so they have a common prefix.
+  - var-naming[no-role-prefix]

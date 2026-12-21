@@ -1,0 +1,12 @@
+---
+# Sets a masquerade MAC address on the traffic group if it does not have one.
+- name: Configure MAC masquerading
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - role: bigip_mac_masquerade

@@ -1,0 +1,15 @@
+---
+# Sets bigip_failover_state, for example ACTIVE, STANDBY or FORCED OFFLINE.
+- name: Read failover status
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show cm failover-status
+    provider: "{{ bigip_provider }}"
+  register: bigip_common_failover_status
+
+- name: Set failover state
+  ansible.builtin.set_fact:
+    bigip_failover_state: >-
+      {{ bigip_common_failover_status.stdout[0]
+         | regex_search('(?m)^Status[ ]+([A-Za-z][A-Za-z ]*[A-Za-z])', '\1')
+         | default(['UNKNOWN'], true) | first | upper }}

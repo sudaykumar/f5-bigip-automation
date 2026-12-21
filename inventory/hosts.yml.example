@@ -1,0 +1,19 @@
+---
+# Copy to inventory/hosts.yml and replace the example devices.
+# 192.0.2.0/24 is reserved for documentation.
+bigip:
+  children:
+    ltm:
+      hosts:
+        ltm-01:
+          ansible_host: 192.0.2.11
+        ltm-02:
+          ansible_host: 192.0.2.12
+    asm:
+      hosts:
+        asm-01:
+          ansible_host: 192.0.2.21
+    vcmp_guest:
+      hosts:
+        guest-01:
+          ansible_host: 192.0.2.31

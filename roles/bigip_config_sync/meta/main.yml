@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: bigip_config_sync
+  author: Uday Kumar Soma
+  description: Synchronize BIG-IP configuration to a device group
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: GenericLinux
+      versions:
+        - all
+  galaxy_tags:
+    - f5
+    - bigip
+    - networking
+dependencies:
+  - role: bigip_common

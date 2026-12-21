@@ -1,0 +1,50 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Skip units that are not active
+  ansible.builtin.debug:
+    msg: "Skipped: state is {{ bigip_failover_state }}, not ACTIVE."
+  when: bigip_failover_state != 'ACTIVE'
+
+- name: Synchronize from the active unit
+  when: bigip_failover_state == 'ACTIVE'
+  block:
+    - name: Read device groups
+      f5networks.f5_modules.bigip_device_info:
+        gather_subset:
+          - device-groups
+        provider: "{{ bigip_provider }}"
+      register: bigip_config_sync_info
+      when: bigip_config_sync_device_group | length == 0
+
+    - name: Select the device group
+      ansible.builtin.set_fact:
+        bigip_config_sync_groups: >-
+          {{ [bigip_config_sync_device_group] if bigip_config_sync_device_group | length > 0
+             else bigip_config_sync_info.device_groups | default([])
+                  | selectattr('type', 'defined')
+                  | selectattr('type', 'equalto', 'sync-failover')
+                  | map(attribute='name') | list }}
+
+    - name: Check that exactly one device group was found
+      ansible.builtin.assert:
+        that: bigip_config_sync_groups | length == 1
+        fail_msg: >-
+          Found {{ bigip_config_sync_groups | length }} sync-failover groups.
+          Set bigip_config_sync_device_group.
+        quiet: true
+
+    - name: Save the running configuration
+      f5networks.f5_modules.bigip_config:
+        save: true
+        provider: "{{ bigip_provider }}"
+
+    - name: Synchronize the configuration to the group
+      f5networks.f5_modules.bigip_configsync_action:
+        device_group: "{{ bigip_config_sync_groups | first }}"
+        sync_device_to_group: true
+        overwrite_config: "{{ bigip_config_sync_overwrite }}"
+        provider: "{{ bigip_provider }}"

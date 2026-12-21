@@ -1,0 +1,16 @@
+---
+# Isolates the guest with the cluster min-up-members setting instead of forcing it offline.
+- name: Upgrade standby BIG-IP vCMP guests
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    bigip_upgrade_isolation: min_up_members
+    bigip_upgrade_allowed_states:
+      - STANDBY
+      - FAILSAFE FAULT
+  roles:
+    - role: bigip_upgrade

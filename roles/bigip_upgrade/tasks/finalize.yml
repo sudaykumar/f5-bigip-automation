@@ -1,0 +1,65 @@
+---
+- name: Check that the configuration loads on the new version
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - load sys config verify
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_verify
+  failed_when: >-
+    bigip_upgrade_verify is failed or
+    (bigip_upgrade_verify.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+
+- name: Apply the configuration baseline
+  ansible.builtin.include_role:
+    name: bigip_baseline
+  when: bigip_upgrade_apply_baseline | bool
+
+- name: Bring the unit back online
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - run sys failover online
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_upgrade_online
+  failed_when: >-
+    bigip_upgrade_online is failed or
+    (bigip_upgrade_online.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+  when: bigip_upgrade_isolation == 'offline'
+
+- name: Restore the vCMP guest cluster settings
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: restore_cluster
+  when: bigip_upgrade_isolation == 'min_up_members'
+
+- name: Record that the unit is back in service
+  ansible.builtin.set_fact:
+    bigip_upgrade_isolated: false
+
+- name: Set the custom syslog configuration
+  f5networks.f5_modules.bigip_device_syslog:
+    include: "{{ bigip_upgrade_syslog_include }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_upgrade_syslog_include | length > 0
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"
+
+- name: Wait for health monitors to settle
+  ansible.builtin.pause:
+    seconds: "{{ bigip_upgrade_settle_time }}"
+
+- name: Record health after the upgrade
+  ansible.builtin.include_role:
+    name: bigip_health_check
+  vars:
+    bigip_health_check_label: post-upgrade
+    bigip_health_check_baseline_file: ""
+
+- name: Compare health with the pre-upgrade snapshot
+  ansible.builtin.include_role:
+    name: bigip_health_check
+    tasks_from: compare

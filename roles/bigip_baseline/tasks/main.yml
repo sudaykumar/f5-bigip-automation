@@ -1,0 +1,78 @@
+---
+- name: Set the SSH login banner
+  f5networks.f5_modules.bigip_device_sshd:
+    banner: enabled
+    banner_text: "{{ bigip_baseline_banner }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_baseline_banner | length > 0
+
+- name: Set the web interface login banner
+  f5networks.f5_modules.bigip_sys_global:
+    security_banner: true
+    banner_text: "{{ bigip_baseline_banner }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_baseline_banner | length > 0
+
+- name: Set SSH algorithms
+  when: bigip_baseline_sshd_include | trim | length > 0
+  block:
+    - name: Read the current SSH include setting
+      f5networks.f5_modules.bigip_command:
+        commands:
+          - list sys sshd include
+        provider: "{{ bigip_provider }}"
+      register: bigip_baseline_sshd
+
+    - name: Update the SSH include setting
+      f5networks.f5_modules.bigip_config:
+        merge_content: |
+          sys sshd {
+              include "{{ bigip_baseline_sshd_include | trim }}"
+          }
+        save: false
+        provider: "{{ bigip_provider }}"
+      when: (bigip_baseline_sshd_include | trim) not in bigip_baseline_sshd.stdout[0]
+
+- name: Set the web interface idle timeout
+  f5networks.f5_modules.bigip_device_httpd:
+    auth_pam_idle_timeout: "{{ bigip_baseline_httpd_idle_timeout }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_baseline_httpd_idle_timeout | string | length > 0
+
+- name: Set the maximum number of web interface clients
+  f5networks.f5_modules.bigip_device_httpd:
+    max_clients: "{{ bigip_baseline_httpd_max_clients }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_baseline_httpd_max_clients | string | length > 0
+
+- name: Turn off the setup wizard
+  f5networks.f5_modules.bigip_sys_global:
+    gui_setup: false
+    provider: "{{ bigip_provider }}"
+  when: bigip_baseline_disable_setup_wizard | bool
+
+- name: Turn off automatic update checks
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - modify sys software update auto-check disabled auto-phonehome disabled
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_baseline_update_check
+  failed_when: >-
+    bigip_baseline_update_check is failed or
+    (bigip_baseline_update_check.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+  when: bigip_baseline_disable_update_check | bool
+
+- name: Set system database variables
+  f5networks.f5_modules.bigip_sys_db:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+    provider: "{{ bigip_provider }}"
+  loop: "{{ bigip_baseline_db_variables }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"
