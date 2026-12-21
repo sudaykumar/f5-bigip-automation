@@ -1,0 +1,23 @@
+---
+# Required. Full path of the pool, for example /Common/web_pool.
+bigip_pool_member_pool: ""
+
+# Required. Member names as the BIG-IP shows them, for example 192.0.2.101:80.
+bigip_pool_member_names: []
+
+# Required.
+# enabled:        accept all traffic
+# disabled:       finish current and persistent sessions, accept no new ones
+# forced_offline: finish current connections only
+bigip_pool_member_state: ""
+
+# Refuse to continue unless at least this many other members stay available.
+bigip_pool_member_min_available: 1
+
+# Wait for connections to end after disabling a member.
+bigip_pool_member_wait_for_drain: false
+bigip_pool_member_drain_retries: 60
+bigip_pool_member_drain_delay: 10
+
+# Only change the active unit. Run config_sync.yml afterwards.
+bigip_pool_member_require_active: true

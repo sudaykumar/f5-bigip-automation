@@ -1,0 +1,57 @@
+---
+- name: Check the application list
+  ansible.builtin.assert:
+    that:
+      - bigip_applications | length > 0
+      - bigip_applications | selectattr('name', 'undefined') | list | length == 0
+      - >-
+        bigip_applications | map(attribute='state', default='present')
+        | difference(['present', 'enabled', 'disabled', 'absent']) | length == 0
+      - >-
+        bigip_applications | selectattr('destination', 'undefined') | map(attribute='state', default='present')
+        | select('equalto', 'present') | list | length == 0
+    fail_msg: >-
+      Set bigip_applications. Each entry needs a name and a valid state. New
+      virtual servers also need a destination. See examples/applications.yml.
+    quiet: true
+
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Skip units that are not active
+  ansible.builtin.debug:
+    msg: "Skipped: state is {{ bigip_failover_state }}, not ACTIVE."
+  when: bigip_application_require_active | bool and bigip_failover_state != 'ACTIVE'
+
+- name: Manage the applications
+  when: not (bigip_application_require_active | bool) or bigip_failover_state == 'ACTIVE'
+  block:
+    - name: Read virtual servers and pools
+      f5networks.f5_modules.bigip_device_info:
+        gather_subset:
+          - virtual-servers
+          - ltm-pools
+        partition: all
+        provider: "{{ bigip_provider }}"
+      register: bigip_application_info
+
+    - name: Create or change applications
+      ansible.builtin.include_tasks: present.yml
+      loop: "{{ bigip_applications | rejectattr('state', 'defined') | list + bigip_applications | selectattr('state', 'defined') | rejectattr('state', 'equalto', 'absent') | list }}"
+      loop_control:
+        loop_var: application
+        label: "{{ application.name }}"
+
+    - name: Remove applications
+      ansible.builtin.include_tasks: absent.yml
+      loop: "{{ bigip_applications | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
+      loop_control:
+        loop_var: application
+        label: "{{ application.name }}"
+
+    - name: Save the running configuration
+      f5networks.f5_modules.bigip_config:
+        save: true
+        provider: "{{ bigip_provider }}"

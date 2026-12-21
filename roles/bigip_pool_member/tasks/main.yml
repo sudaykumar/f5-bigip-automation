@@ -1,0 +1,14 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Skip units that are not active
+  ansible.builtin.debug:
+    msg: "Skipped: state is {{ bigip_failover_state }}, not ACTIVE."
+  when: bigip_pool_member_require_active | bool and bigip_failover_state != 'ACTIVE'
+
+- name: Change the pool members
+  ansible.builtin.include_tasks: change.yml
+  when: not (bigip_pool_member_require_active | bool) or bigip_failover_state == 'ACTIVE'

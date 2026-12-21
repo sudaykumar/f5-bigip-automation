@@ -10,6 +10,7 @@
       - virtual-servers
       - ltm-pools
       - software-volumes
+    partition: all
     provider: "{{ bigip_provider }}"
   register: bigip_health_check_info
 

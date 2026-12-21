@@ -1,0 +1,46 @@
+---
+# Returns upgraded BIG-IP DNS units to their sync group. Run it against every member
+# of the group at once, so that versions can be compared.
+- name: Check that the units can synchronize
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Check that big3d was updated
+      ansible.builtin.assert:
+        that: bigip_gtm_sync_big3d_updated | default(false) | bool
+        fail_msg: >-
+          Update big3d on the BIG-IP systems these units monitor (F5 article K11661449),
+          then set bigip_gtm_sync_big3d_updated to true.
+        quiet: true
+
+    - name: Record health
+      ansible.builtin.include_role:
+        name: bigip_health_check
+      vars:
+        bigip_health_check_label: before-gtm-sync
+
+    - name: Check that all units run the same version
+      ansible.builtin.assert:
+        that: versions | unique | length == 1
+        fail_msg: "The units run different versions: {{ versions | unique | join(', ') }}"
+        quiet: true
+      vars:
+        versions: "{{ ansible_play_hosts_all | map('extract', hostvars, ['bigip_health_snapshot', 'version']) | list }}"
+
+- name: Return the units to their sync group
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Restore the sync group settings
+      ansible.builtin.include_role:
+        name: bigip_gtm_sync
+        tasks_from: restore

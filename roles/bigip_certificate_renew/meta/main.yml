@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: bigip_certificate_renew
+  author: Uday Kumar Soma
+  description: Install a renewed certificate and update its client SSL profile
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: GenericLinux
+      versions:
+        - all
+  galaxy_tags:
+    - f5
+    - bigip
+    - networking
+dependencies:
+  - role: bigip_common

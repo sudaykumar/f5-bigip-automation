@@ -1,0 +1,95 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - bigip_pool_member_pool is match('/.+/.+')
+      - bigip_pool_member_names is not string
+      - bigip_pool_member_names | length > 0
+      - bigip_pool_member_state in ['enabled', 'disabled', 'forced_offline']
+    fail_msg: >-
+      Set bigip_pool_member_pool to a full path, bigip_pool_member_names to a list,
+      and bigip_pool_member_state to enabled, disabled or forced_offline.
+    quiet: true
+
+- name: Read pools
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - ltm-pools
+    partition: all
+    provider: "{{ bigip_provider }}"
+  register: bigip_pool_member_info
+
+- name: Find the pool members
+  ansible.builtin.set_fact:
+    bigip_pool_member_targets: "{{ members | selectattr('name', 'in', bigip_pool_member_names) | list }}"
+    bigip_pool_member_others: >-
+      {{ members | rejectattr('name', 'in', bigip_pool_member_names)
+         | selectattr('state', 'equalto', 'present') | map(attribute='name') | list }}
+  vars:
+    members: >-
+      {{ (bigip_pool_member_info.ltm_pools | default([], true)
+          | selectattr('full_path', 'equalto', bigip_pool_member_pool) | first | default({})).members | default([]) }}
+
+- name: Check that every member exists
+  ansible.builtin.assert:
+    that: bigip_pool_member_names | difference(bigip_pool_member_targets | map(attribute='name')) | length == 0
+    fail_msg: >-
+      Not found in {{ bigip_pool_member_pool }}:
+      {{ bigip_pool_member_names | difference(bigip_pool_member_targets | map(attribute='name')) | join(', ') }}
+    quiet: true
+
+- name: Check that enough members stay available
+  ansible.builtin.assert:
+    that: bigip_pool_member_others | length >= bigip_pool_member_min_available | int
+    fail_msg: >-
+      Only {{ bigip_pool_member_others | length }} other members are available, but
+      bigip_pool_member_min_available is {{ bigip_pool_member_min_available }}.
+    quiet: true
+  when: bigip_pool_member_state != 'enabled'
+
+- name: Set the member state
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - >-
+        modify ltm pool {{ bigip_pool_member_pool }} members modify
+        { {{ item.full_path }} { {{ settings[bigip_pool_member_state] }} } }
+    warn: false
+    provider: "{{ bigip_provider }}"
+  register: bigip_pool_member_result
+  failed_when: >-
+    bigip_pool_member_result is failed or
+    (bigip_pool_member_result.stdout | default([]) | join(' ')) is search(bigip_tmsh_error_regex)
+  when: current != bigip_pool_member_state
+  loop: "{{ bigip_pool_member_targets }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    settings:
+      enabled: session user-enabled state user-up
+      disabled: session user-disabled state user-up
+      forced_offline: session user-disabled state user-down
+    current: >-
+      {{ 'forced_offline' if item.real_state | default('') == 'user-down'
+         else 'disabled' if item.real_session | default('') == 'user-disabled'
+         else 'enabled' }}
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"
+
+- name: Wait for connections to end
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show ltm pool {{ bigip_pool_member_pool }} members { {{ item.full_path }} } field-fmt
+    provider: "{{ bigip_provider }}"
+  register: bigip_pool_member_drain
+  until: bigip_pool_member_drain.stdout | default([''], true) | first is search('serverside.cur-conns[ ]+0([^0-9]|$)')
+  retries: "{{ bigip_pool_member_drain_retries }}"
+  delay: "{{ bigip_pool_member_drain_delay }}"
+  loop: "{{ bigip_pool_member_targets }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - bigip_pool_member_wait_for_drain | bool
+    - bigip_pool_member_state != 'enabled'

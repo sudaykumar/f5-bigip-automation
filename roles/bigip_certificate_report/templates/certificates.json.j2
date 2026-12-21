@@ -1,0 +1,21 @@
+{# Usage covers each profile's main certificate, which is what the API returns. #}
+{% set now_epoch = now().timestamp() | int %}
+[
+{% for cert in certificates %}
+{% set days = ((cert.expiration_timestamp | int - now_epoch) / 86400) | round(0, 'floor') | int %}
+{% set used_by = profiles | selectattr('certificate_file', 'defined')
+                 | selectattr('certificate_file', 'equalto', cert.full_path) | map(attribute='full_path') | list %}
+{% set servers = [] %}
+{% for vs in virtual_servers if vs.profiles | default([], true) | map(attribute='full_path') | intersect(used_by) %}
+{% set _ = servers.append(vs.full_path) %}
+{% endfor %}
+{{ {'certificate': cert.full_path,
+    'status': 'expired' if days < 0 else ('expiring' if days <= warning_days | int else 'ok'),
+    'days_left': days,
+    'expires': cert.expiration_date | default(''),
+    'subject': cert.subject | default(''),
+    'issuer': cert.issuer | default(''),
+    'client_ssl_profiles': used_by,
+    'virtual_servers': servers} | to_json }}{{ '' if loop.last else ',' }}
+{% endfor %}
+]

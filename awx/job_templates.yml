@@ -160,3 +160,68 @@ controller_templates:
     ask_inventory_on_launch: true
     ask_limit_on_launch: true
     allow_simultaneous: false
+  - name: BIG-IP - upgrade gtm
+    description: Upgrade BIG-IP DNS devices
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/gtm_upgrades/upgrade_gtm.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - restore gtm sync
+    description: Return upgraded BIG-IP DNS devices to their sync group
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/gtm_upgrades/gtm_sync_restore.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - certificate report
+    description: Report certificates that expire soon
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/ssl_cert_renewals/certificate_report.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - pool member
+    description: Enable, disable or force offline pool members
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/vip_pool_changes/pool_member.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    allow_simultaneous: false
+  - name: BIG-IP - virtual server
+    description: Create, change or remove virtual servers and pools
+    organization: Default
+    project: f5-bigip-automation
+    inventory: bigip
+    playbook: playbooks/vip_pool_changes/virtual_server.yml
+    job_type: run
+    credentials:
+      - bigip-credentials
+    ask_inventory_on_launch: true
+    ask_limit_on_launch: true
+    ask_variables_on_launch: true
+    allow_simultaneous: false

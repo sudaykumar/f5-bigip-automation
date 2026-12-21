@@ -1,0 +1,35 @@
+---
+- name: Read the fingerprint of the new certificate
+  ansible.builtin.command:
+    argv: [openssl, x509, -in, "{{ bigip_certificate_renew_cert_file }}", -noout, -fingerprint, -sha256]
+  register: bigip_certificate_renew_expected
+  changed_when: false
+
+- name: Connect to the service
+  ansible.builtin.command:
+    argv: >-
+      {{ ['openssl', 's_client', '-connect', bigip_certificate_renew_verify_endpoint]
+         + (['-servername', bigip_certificate_renew_hostname] if bigip_certificate_renew_hostname | length > 0 else []) }}
+    stdin: ""
+  register: bigip_certificate_renew_connection
+  changed_when: false
+  failed_when: "'BEGIN CERTIFICATE' not in bigip_certificate_renew_connection.stdout"
+  retries: 3
+  delay: 5
+  until: bigip_certificate_renew_connection is succeeded
+
+- name: Read the fingerprint of the served certificate
+  ansible.builtin.command:
+    argv: [openssl, x509, -noout, -fingerprint, -sha256]
+    stdin: "{{ bigip_certificate_renew_connection.stdout }}"
+  register: bigip_certificate_renew_served
+  changed_when: false
+
+- name: Check that the new certificate is served
+  ansible.builtin.assert:
+    that: bigip_certificate_renew_served.stdout | lower == bigip_certificate_renew_expected.stdout | lower
+    fail_msg: >-
+      {{ bigip_certificate_renew_verify_endpoint }} does not serve the new certificate.
+      Check that its virtual server uses the profile {{ bigip_certificate_renew_profile }}.
+      To roll back, set the profile to the certificate shown earlier.
+    success_msg: The new certificate is in use.

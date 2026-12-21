@@ -1,0 +1,6 @@
+---
+# Virtual servers to manage. See examples/applications.yml for every option.
+bigip_applications: []
+
+# Only change the active unit. Run config_sync.yml afterwards.
+bigip_application_require_active: true

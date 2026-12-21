@@ -1,0 +1,22 @@
+---
+# F5 recommends this before upgrading a member of a sync group (K11661449). The
+# name must change before synchronization is turned off, or the change can turn it
+# off on every member (K15479).
+- name: Read the sync group settings
+  ansible.builtin.include_tasks: read.yml
+
+- name: Move the unit to a temporary sync group
+  f5networks.f5_modules.bigip_gtm_global:
+    synchronization_group_name: "{{ bigip_gtm_sync_group }}{{ bigip_gtm_sync_suffix }}"
+    provider: "{{ bigip_provider }}"
+  when: not bigip_gtm_sync_group.endswith(bigip_gtm_sync_suffix)
+
+- name: Turn off synchronization
+  f5networks.f5_modules.bigip_gtm_global:
+    synchronization: false
+    provider: "{{ bigip_provider }}"
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"

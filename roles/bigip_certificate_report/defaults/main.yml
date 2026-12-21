@@ -1,0 +1,15 @@
+---
+# Certificates that expire within this many days are reported as "expiring".
+bigip_certificate_report_warning_days: 30
+
+# Partitions to check. Empty checks all of them.
+bigip_certificate_report_partitions: []
+
+# CA bundles hold many certificates, so their expiry date is rarely useful.
+bigip_certificate_report_include_bundles: false
+
+# Directory for the JSON and CSV reports on the control node. Empty disables them.
+bigip_certificate_report_dir: "{{ playbook_dir }}/../../reports"
+
+# Fail when something is expired or expiring. Useful for scheduled jobs.
+bigip_certificate_report_fail_on_findings: false

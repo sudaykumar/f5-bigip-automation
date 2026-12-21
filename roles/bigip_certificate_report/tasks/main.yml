@@ -1,0 +1,92 @@
+---
+- name: Read partitions
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - partitions
+    provider: "{{ bigip_provider }}"
+  register: bigip_certificate_report_all_partitions
+  when: bigip_certificate_report_partitions | length == 0
+
+- name: Read virtual servers
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - virtual-servers
+    partition: all
+    provider: "{{ bigip_provider }}"
+  register: bigip_certificate_report_virtuals
+
+- name: Read certificates and client SSL profiles
+  f5networks.f5_modules.bigip_device_info:
+    gather_subset:
+      - ssl-certs
+      - client-ssl-profiles
+    partition: "{{ item }}"
+    data_increment: 50
+    provider: "{{ bigip_provider }}"
+  register: bigip_certificate_report_info
+  loop: >-
+    {{ bigip_certificate_report_partitions if bigip_certificate_report_partitions | length > 0
+       else bigip_certificate_report_all_partitions.partitions | map(attribute='name') | list }}
+
+- name: Build the report
+  ansible.builtin.set_fact:
+    bigip_certificate_report: "{{ lookup('ansible.builtin.template', 'certificates.json.j2') | from_json | sort(attribute='days_left') }}"
+  vars:
+    warning_days: "{{ bigip_certificate_report_warning_days }}"
+    all_certificates: >-
+      {{ bigip_certificate_report_info.results | map(attribute='ssl_certs', default=[]) | flatten
+         | selectattr('expiration_timestamp', 'defined') | list }}
+    certificates: >-
+      {{ all_certificates if bigip_certificate_report_include_bundles | bool
+         else all_certificates | rejectattr('is_bundle', 'equalto', 'yes') | list }}
+    profiles: "{{ bigip_certificate_report_info.results | map(attribute='client_ssl_profiles', default=[]) | flatten }}"
+    virtual_servers: "{{ bigip_certificate_report_virtuals.virtual_servers | default([], true) }}"
+
+- name: Select certificates that need attention
+  ansible.builtin.set_fact:
+    bigip_certificate_findings: "{{ bigip_certificate_report | rejectattr('status', 'equalto', 'ok') | list }}"
+
+- name: Show the summary
+  ansible.builtin.debug:
+    msg: >-
+      {{ bigip_certificate_report | length }} certificates checked:
+      {{ bigip_certificate_report | selectattr('status', 'equalto', 'expired') | list | length }} expired,
+      {{ bigip_certificate_report | selectattr('status', 'equalto', 'expiring') | list | length }}
+      expiring within {{ bigip_certificate_report_warning_days }} days.
+
+- name: Show certificates that need attention
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.status | upper }}: {{ item.certificate }}, {{ item.days_left }} days left,
+      used by {{ (item.virtual_servers or item.client_ssl_profiles) | join(', ') | default('no client SSL profile', true) }}
+  loop: "{{ bigip_certificate_findings }}"
+  loop_control:
+    label: "{{ item.certificate }}"
+
+- name: Write the reports
+  when: bigip_certificate_report_dir | length > 0
+  block:
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ bigip_certificate_report_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Save the JSON report
+      ansible.builtin.copy:
+        content: "{{ bigip_certificate_report | to_nice_json }}\n"
+        dest: "{{ bigip_certificate_report_dir }}/{{ inventory_hostname }}-certificates.json"
+        mode: "0640"
+
+    - name: Save the CSV report
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', 'certificates.csv.j2') }}"
+        dest: "{{ bigip_certificate_report_dir }}/{{ inventory_hostname }}-certificates.csv"
+        mode: "0640"
+
+- name: Fail if any certificate needs attention
+  ansible.builtin.assert:
+    that: bigip_certificate_findings | length == 0
+    fail_msg: "{{ bigip_certificate_findings | length }} certificates are expired or expiring."
+    quiet: true
+  when: bigip_certificate_report_fail_on_findings | bool

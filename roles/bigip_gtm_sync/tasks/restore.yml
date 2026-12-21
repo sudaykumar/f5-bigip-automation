@@ -1,0 +1,18 @@
+---
+- name: Read the sync group settings
+  ansible.builtin.include_tasks: read.yml
+
+- name: Return the unit to its sync group
+  f5networks.f5_modules.bigip_gtm_global:
+    synchronization_group_name: "{{ bigip_gtm_sync_group | regex_replace(bigip_gtm_sync_suffix ~ '$', '') }}"
+    provider: "{{ bigip_provider }}"
+
+- name: Turn on synchronization
+  f5networks.f5_modules.bigip_gtm_global:
+    synchronization: true
+    provider: "{{ bigip_provider }}"
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"

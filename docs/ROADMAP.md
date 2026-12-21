@@ -14,19 +14,15 @@ overwrites changes made to its objects by other means.
 
 ## Available now
 
-LTM, ASM and vCMP guest upgrades, failover, health checks, configuration sync,
-license reactivation, configuration baseline and MAC masquerading.
+LTM, ASM, vCMP guest and BIG-IP DNS (GTM) upgrades, failover, health checks,
+configuration sync, license reactivation, configuration baseline, MAC masquerading,
+certificate reports and renewal, pool member changes, and virtual servers and pools.
 
 ## Planned
 
 | Priority | Playbook | Purpose |
 |---|---|---|
 | 1 | `operations/backup.yml` | Scheduled UCS backups with retention |
-| 1 | `ssl_cert_renewals/certificate_report.yml` | List certificates that expire soon, and where they are used |
-| 1 | `ssl_cert_renewals/certificate_renew.yml` | Import a certificate and key, update the client SSL profile, verify |
-| 1 | `vip_pool_changes/pool_member.yml` | Enable, disable or drain pool members for maintenance |
-| 2 | `gtm_upgrades/upgrade_gtm.yml` | Upgrade BIG-IP DNS (GTM) units, with sync group and iQuery checks |
-| 2 | `vip_pool_changes/virtual_server.yml` | Create, change or remove a virtual server, pool and monitor |
 | 2 | `vip_pool_changes/as3_deploy.yml` | Deploy AS3 declarations stored in Git |
 | 2 | `ltm_upgrades/upgrade_ha_pair.yml` | Upgrade both units in one run, with approval before failover |
 | 2 | `operations/image_upload.yml` | Copy an image to the device and verify its checksum |

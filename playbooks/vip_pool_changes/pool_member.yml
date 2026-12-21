@@ -1,0 +1,12 @@
+---
+# Enables, disables or forces offline pool members, for example for maintenance.
+- name: Change the state of pool members
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - role: bigip_pool_member

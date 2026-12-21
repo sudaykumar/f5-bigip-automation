@@ -1,0 +1,34 @@
+---
+# Input for playbooks/vip_pool_changes/virtual_server.yml:
+#   ansible-playbook playbooks/vip_pool_changes/virtual_server.yml \
+#     -l ltm -e @examples/applications.yml
+#
+# Members that already exist keep their current state, so a member that is
+# disabled for maintenance stays disabled.
+bigip_applications:
+  - name: www_example_https
+    # present, enabled, disabled or absent. "absent" also removes the pool, unless
+    # keep_pool is true.
+    state: present
+    partition: Common
+    destination: 192.0.2.80
+    port: 443
+    description: Example web site
+    snat: automap
+    profiles:
+      - name: tcp
+      - name: http
+      - name: clientssl
+        context: client-side
+    pool:
+      name: www_example_pool
+      lb_method: least-connections-member
+      monitors:
+        - /Common/http
+      # Remove members that are not listed here. Defaults to false.
+      remove_unlisted_members: false
+      members:
+        - address: 192.0.2.101
+          port: 80
+        - address: 192.0.2.102
+          port: 80
