@@ -1,0 +1,69 @@
+---
+# Upgrades BIG-IP DNS (GTM) units one at a time. Each unit is moved out of its sync
+# group first and stays out until you run gtm_sync_restore.yml.
+#
+# Units that are not in an HA pair are ACTIVE and are skipped by default. To upgrade
+# them, set bigip_upgrade_require_standby to false. They stop answering DNS while
+# they reboot, so make sure other DNS servers can take the load.
+- name: Upgrade BIG-IP DNS devices
+  hosts: "{{ target | default('bigip') }}"
+  connection: local
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    bigip_upgrade_isolation: none
+  tasks:
+    - name: Read failover state
+      ansible.builtin.include_role:
+        name: bigip_common
+        tasks_from: failover_state
+
+    - name: Decide whether to upgrade this unit
+      ansible.builtin.set_fact:
+        gtm_upgrade_eligible: >-
+          {{ bigip_failover_state == 'STANDBY'
+             or not (bigip_upgrade_require_standby | default(true) | bool) }}
+
+    - name: Report a skipped unit
+      ansible.builtin.debug:
+        msg: >-
+          Skipped: state is {{ bigip_failover_state }}. To upgrade a unit that is not
+          in an HA pair, set bigip_upgrade_require_standby to false.
+      when: not (gtm_upgrade_eligible | bool)
+
+    - name: Upgrade the unit
+      when: gtm_upgrade_eligible | bool
+      block:
+        - name: Validate the image and volume
+          ansible.builtin.include_role:
+            name: bigip_upgrade
+            tasks_from: validate
+
+        - name: Check iQuery
+          ansible.builtin.include_role:
+            name: bigip_gtm_sync
+            tasks_from: iquery_before
+          when: bigip_gtm_sync_check_iquery | default(true) | bool
+
+        - name: Take the unit out of its sync group
+          ansible.builtin.include_role:
+            name: bigip_gtm_sync
+            tasks_from: isolate
+
+        - name: Upgrade the software
+          ansible.builtin.include_role:
+            name: bigip_upgrade
+
+        - name: Check iQuery after the upgrade
+          ansible.builtin.include_role:
+            name: bigip_gtm_sync
+            tasks_from: iquery_after
+          when: bigip_gtm_sync_check_iquery | default(true) | bool
+
+        - name: Show the next step
+          ansible.builtin.debug:
+            msg: >-
+              This unit is upgraded but still out of its sync group. Run
+              gtm_sync_restore.yml when every unit runs the same version.

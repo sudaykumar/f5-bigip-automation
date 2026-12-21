@@ -17,3 +17,9 @@ bigip:
       hosts:
         guest-01:
           ansible_host: 192.0.2.31
+    gtm:
+      hosts:
+        gtm-01:
+          ansible_host: 192.0.2.41
+        gtm-02:
+          ansible_host: 192.0.2.42

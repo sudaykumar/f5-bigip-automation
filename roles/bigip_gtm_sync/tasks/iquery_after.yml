@@ -1,0 +1,12 @@
+---
+- name: Wait for iQuery peers to reconnect
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - show gtm iquery
+    provider: "{{ bigip_provider }}"
+  register: bigip_gtm_sync_iquery
+  until: >-
+    bigip_gtm_sync_iquery.stdout | default([''], true) | first
+    | regex_findall('(?im)State[ |:]+connected[ |]*$') | length >= bigip_gtm_sync_peers_before | int
+  retries: "{{ bigip_gtm_sync_retries }}"
+  delay: "{{ bigip_gtm_sync_delay }}"

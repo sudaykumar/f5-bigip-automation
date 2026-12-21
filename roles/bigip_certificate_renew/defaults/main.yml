@@ -1,0 +1,32 @@
+---
+# Required. PEM files on the control node. Keep them outside this repository.
+bigip_certificate_renew_cert_file: ""
+bigip_certificate_renew_key_file: ""
+
+# Required. Name for the new certificate on the BIG-IP, without an extension.
+# Use a new name each time, such as www.example.com-2027, so the old certificate
+# stays available for rollback.
+bigip_certificate_renew_name: ""
+
+# Required. Existing client SSL profile to update, and the partition for all objects.
+bigip_certificate_renew_profile: ""
+bigip_certificate_renew_partition: Common
+
+# Optional intermediate certificates, and the name to give them.
+bigip_certificate_renew_chain_file: ""
+bigip_certificate_renew_chain_name: ""
+
+# Passphrase of an encrypted key. Store it in Ansible Vault.
+bigip_certificate_renew_passphrase: ""
+
+# Optional. Host name that the certificate must be valid for.
+bigip_certificate_renew_hostname: ""
+
+# The certificate must be valid for at least this many days.
+bigip_certificate_renew_min_days: 30
+
+# Optional. host:port to connect to afterwards, to check the served certificate.
+bigip_certificate_renew_verify_endpoint: ""
+
+# Only change the active unit. Run config_sync.yml afterwards.
+bigip_certificate_renew_require_active: true

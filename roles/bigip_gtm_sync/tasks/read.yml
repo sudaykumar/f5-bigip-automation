@@ -1,0 +1,21 @@
+---
+- name: Read the sync group settings
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - list gtm global-settings general synchronization
+      - list gtm global-settings general synchronization-group-name
+    provider: "{{ bigip_provider }}"
+  register: bigip_gtm_sync_settings
+
+- name: Record the sync group settings
+  ansible.builtin.set_fact:
+    bigip_gtm_sync_enabled: "{{ bigip_gtm_sync_settings.stdout[0] is search('synchronization[ ]+yes') }}"
+    bigip_gtm_sync_group: >-
+      {{ bigip_gtm_sync_settings.stdout[1]
+         | regex_search('synchronization-group-name[ ]+"?([^" }\n]+)', '\1') | default([''], true) | first }}
+
+- name: Check that the sync group name was found
+  ansible.builtin.assert:
+    that: bigip_gtm_sync_group | length > 0
+    fail_msg: The GTM sync group name could not be read. Is BIG-IP DNS (GTM) provisioned?
+    quiet: true

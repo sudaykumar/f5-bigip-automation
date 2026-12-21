@@ -1,0 +1,7 @@
+---
+- name: Read the sync group settings
+  ansible.builtin.include_tasks: read.yml
+
+- name: Show the sync group settings
+  ansible.builtin.debug:
+    msg: "Sync group {{ bigip_gtm_sync_group }}, synchronization {{ 'on' if bigip_gtm_sync_enabled | bool else 'off' }}"

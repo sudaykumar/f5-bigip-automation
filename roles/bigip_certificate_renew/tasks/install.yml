@@ -1,0 +1,33 @@
+---
+- name: Import the certificate and key
+  f5networks.f5_modules.bigip_ssl_key_cert:
+    cert_name: "{{ bigip_certificate_renew_name }}"
+    cert_content: "{{ lookup('ansible.builtin.file', bigip_certificate_renew_cert_file) }}"
+    key_name: "{{ bigip_certificate_renew_name }}"
+    key_content: "{{ lookup('ansible.builtin.file', bigip_certificate_renew_key_file) }}"
+    passphrase: "{{ bigip_certificate_renew_passphrase | default(omit, true) }}"
+    partition: "{{ bigip_certificate_renew_partition }}"
+    provider: "{{ bigip_provider }}"
+
+- name: Import the intermediate certificates
+  f5networks.f5_modules.bigip_ssl_certificate:
+    name: "{{ bigip_certificate_renew_chain_name }}"
+    content: "{{ lookup('ansible.builtin.file', bigip_certificate_renew_chain_file) }}"
+    partition: "{{ bigip_certificate_renew_partition }}"
+    provider: "{{ bigip_provider }}"
+  when: bigip_certificate_renew_chain_file | length > 0
+
+- name: Switch the client SSL profile to the new certificate
+  f5networks.f5_modules.bigip_profile_client_ssl:
+    name: "{{ bigip_certificate_renew_profile }}"
+    partition: "{{ bigip_certificate_renew_partition }}"
+    cert_key_chain:
+      - "{{ {'cert': bigip_certificate_renew_name, 'key': bigip_certificate_renew_name}
+            | combine({'chain': bigip_certificate_renew_chain_name} if bigip_certificate_renew_chain_name | length > 0 else {})
+            | combine({'passphrase': bigip_certificate_renew_passphrase} if bigip_certificate_renew_passphrase | length > 0 else {}) }}"
+    provider: "{{ bigip_provider }}"
+
+- name: Save the running configuration
+  f5networks.f5_modules.bigip_config:
+    save: true
+    provider: "{{ bigip_provider }}"

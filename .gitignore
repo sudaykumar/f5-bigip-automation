@@ -21,3 +21,6 @@ collections/
 .venv/
 venv/
 __pycache__/
+
+# Your own input files
+my-*.yml

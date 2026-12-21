@@ -1,0 +1,11 @@
+---
+# Added to the sync group name while a unit is isolated for an upgrade.
+bigip_gtm_sync_suffix: _upgrading
+
+# Compare the number of connected iQuery peers before and after the upgrade.
+bigip_gtm_sync_check_iquery: true
+bigip_gtm_sync_retries: 20
+bigip_gtm_sync_delay: 15
+
+# Set to true after big3d is updated on every monitored BIG-IP.
+bigip_gtm_sync_big3d_updated: false

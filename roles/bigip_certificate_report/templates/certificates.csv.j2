@@ -1,0 +1,9 @@
+{% set columns = ['certificate', 'status', 'days_left', 'expires', 'subject', 'issuer', 'client_ssl_profiles', 'virtual_servers'] %}
+{{ columns | join(',') }}
+{% for row in bigip_certificate_report %}
+{% for column in columns %}
+{% set value = row[column] %}
+"{{ (value if value is string or value is number else value | join(' ')) | string | replace('"', '""') }}"{{ '' if loop.last else ',' }}
+{%- endfor %}
+
+{% endfor %}

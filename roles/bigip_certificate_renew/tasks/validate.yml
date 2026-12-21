@@ -1,0 +1,78 @@
+---
+- name: Check that required settings are present
+  ansible.builtin.assert:
+    that:
+      - bigip_certificate_renew_cert_file | length > 0
+      - bigip_certificate_renew_key_file | length > 0
+      - bigip_certificate_renew_name | length > 0
+      - bigip_certificate_renew_profile | length > 0
+      - (bigip_certificate_renew_chain_file | length > 0) == (bigip_certificate_renew_chain_name | length > 0)
+    fail_msg: >-
+      Set the cert_file, key_file, name and profile variables. A chain needs both
+      chain_file and chain_name.
+    quiet: true
+
+- name: Check that the certificate is valid for long enough
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ bigip_certificate_renew_cert_file }}"
+      - -noout
+      - -checkend
+      - "{{ bigip_certificate_renew_min_days | int * 86400 }}"
+  register: bigip_certificate_renew_expiry
+  changed_when: false
+  failed_when: bigip_certificate_renew_expiry.rc != 0
+
+- name: Read the certificate's public key
+  ansible.builtin.command:
+    argv: [openssl, x509, -in, "{{ bigip_certificate_renew_cert_file }}", -noout, -pubkey]
+  register: bigip_certificate_renew_cert_public
+  changed_when: false
+
+- name: Read the private key's public key
+  ansible.builtin.command:
+    argv: [openssl, pkey, -in, "{{ bigip_certificate_renew_key_file }}", -pubout, -passin, "env:BIGIP_KEY_PASSPHRASE"]
+  environment:
+    BIGIP_KEY_PASSPHRASE: "{{ bigip_certificate_renew_passphrase }}"
+  register: bigip_certificate_renew_key_public
+  changed_when: false
+  no_log: true
+
+- name: Check that the certificate and key belong together
+  ansible.builtin.assert:
+    that: bigip_certificate_renew_cert_public.stdout | trim == bigip_certificate_renew_key_public.stdout | trim
+    fail_msg: The private key does not match the certificate.
+    quiet: true
+
+- name: Check the certificate's host name
+  ansible.builtin.command:
+    argv: [openssl, x509, -in, "{{ bigip_certificate_renew_cert_file }}", -noout, -checkhost, "{{ bigip_certificate_renew_hostname }}"]
+  register: bigip_certificate_renew_host
+  changed_when: false
+  failed_when: "'does match certificate' not in bigip_certificate_renew_host.stdout"
+  when: bigip_certificate_renew_hostname | length > 0
+
+- name: Read the client SSL profile
+  f5networks.f5_modules.bigip_command:
+    commands:
+      - list ltm profile client-ssl /{{ bigip_certificate_renew_partition }}/{{ bigip_certificate_renew_profile }} cert-key-chain
+    provider: "{{ bigip_provider }}"
+  register: bigip_certificate_renew_current
+  failed_when: >-
+    bigip_certificate_renew_current is failed or
+    'ltm profile client-ssl' not in (bigip_certificate_renew_current.stdout | default([]) | join(' '))
+
+# The module replaces the whole certificate list, so a profile with both an RSA
+# and an ECDSA certificate would lose one of them.
+- name: Check that the profile has only one certificate
+  ansible.builtin.assert:
+    that: bigip_certificate_renew_current.stdout[0] | regex_findall('(?m)^[ ]+cert[ ]+') | length <= 1
+    fail_msg: This profile has several certificates. Update it manually.
+    quiet: true
+
+- name: Show the current certificate settings, for rollback
+  ansible.builtin.debug:
+    msg: "{{ bigip_certificate_renew_current.stdout_lines[0] | reject('search', 'passphrase') | list }}"

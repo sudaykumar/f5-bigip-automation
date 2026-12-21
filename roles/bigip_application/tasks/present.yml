@@ -1,0 +1,90 @@
+---
+- name: Work out what exists for {{ application.name }}
+  ansible.builtin.set_fact:
+    bigip_application_partition: "{{ partition }}"
+    bigip_application_conflicts: >-
+      {{ bigip_application_info.virtual_servers | default([], true)
+         | rejectattr('full_path', 'equalto', '/' ~ partition ~ '/' ~ application.name)
+         | selectattr('destination_address', 'defined')
+         | selectattr('destination_address', 'equalto', application.destination | default(''))
+         | selectattr('destination_port', 'defined')
+         | selectattr('destination_port', 'in', [application.port | default(0) | int, application.port | default(0) | string])
+         | map(attribute='full_path') | list }}
+    bigip_application_existing_members: >-
+      {{ (bigip_application_info.ltm_pools | default([], true)
+          | selectattr('full_path', 'equalto', '/' ~ partition ~ '/' ~ (application.pool | default({})).name | default(''))
+          | first | default({})).members | default([]) }}
+  vars:
+    partition: "{{ application.partition | default('Common') }}"
+
+- name: Check that the address and port are free
+  ansible.builtin.assert:
+    that: bigip_application_conflicts | length == 0
+    fail_msg: >-
+      {{ application.destination | default('') }}:{{ application.port | default('') }} is already
+      used by {{ bigip_application_conflicts | join(', ') }}.
+    quiet: true
+
+- name: Manage the pool
+  when: application.pool is defined
+  block:
+    - name: Create or change the pool
+      f5networks.f5_modules.bigip_pool:
+        name: "{{ application.pool.name }}"
+        partition: "{{ bigip_application_partition }}"
+        lb_method: "{{ application.pool.lb_method | default(omit) }}"
+        monitors: "{{ application.pool.monitors | default(omit) }}"
+        description: "{{ application.pool.description | default(omit) }}"
+        provider: "{{ bigip_provider }}"
+
+    # Existing members are left alone, because "present" would enable a member
+    # that someone disabled on purpose.
+    - name: Add missing pool members
+      f5networks.f5_modules.bigip_pool_member:
+        pool: "{{ application.pool.name }}"
+        partition: "{{ bigip_application_partition }}"
+        address: "{{ item.address }}"
+        port: "{{ item.port }}"
+        provider: "{{ bigip_provider }}"
+      loop: "{{ application.pool.members | default([]) }}"
+      loop_control:
+        label: "{{ item.address }}:{{ item.port }}"
+      when: item.address ~ ' ' ~ item.port not in existing
+      vars:
+        existing: "{{ bigip_application_existing_members | map(attribute='address') | zip(ports) | map('join', ' ') | list }}"
+        ports: "{{ bigip_application_existing_members | map(attribute='name') | map('regex_replace', '^.*[:.]', '') | list }}"
+
+    - name: Remove unlisted pool members
+      f5networks.f5_modules.bigip_pool_member:
+        pool: "{{ application.pool.name }}"
+        partition: "{{ bigip_application_partition }}"
+        address: "{{ item.address }}"
+        port: "{{ item.name | regex_replace('^.*[:.]', '') }}"
+        state: absent
+        preserve_node: true
+        provider: "{{ bigip_provider }}"
+      loop: "{{ bigip_application_existing_members }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - application.pool.remove_unlisted_members | default(false) | bool
+        - item.address ~ ' ' ~ (item.name | regex_replace('^.*[:.]', '')) not in wanted
+      vars:
+        wanted: >-
+          {{ application.pool.members | default([]) | map(attribute='address')
+             | zip(application.pool.members | default([]) | map(attribute='port')) | map('join', ' ') | list }}
+
+- name: Create or change the virtual server
+  f5networks.f5_modules.bigip_virtual_server:
+    name: "{{ application.name }}"
+    partition: "{{ bigip_application_partition }}"
+    state: "{{ application.state | default('present') }}"
+    destination: "{{ application.destination | default(omit) }}"
+    port: "{{ application.port | default(omit) }}"
+    ip_protocol: "{{ application.ip_protocol | default(omit) }}"
+    pool: "{{ application.pool.name if application.pool is defined else omit }}"
+    snat: "{{ application.snat | default(omit) }}"
+    profiles: "{{ application.profiles | default(omit) }}"
+    irules: "{{ application.irules | default(omit) }}"
+    description: "{{ application.description | default(omit) }}"
+    provider: "{{ bigip_provider }}"

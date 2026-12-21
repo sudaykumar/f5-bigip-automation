@@ -1,0 +1,23 @@
+---
+- name: Read failover state
+  ansible.builtin.include_role:
+    name: bigip_common
+    tasks_from: failover_state
+
+- name: Skip units that are not active
+  ansible.builtin.debug:
+    msg: "Skipped: state is {{ bigip_failover_state }}, not ACTIVE."
+  when: bigip_certificate_renew_require_active | bool and bigip_failover_state != 'ACTIVE'
+
+- name: Renew the certificate
+  when: not (bigip_certificate_renew_require_active | bool) or bigip_failover_state == 'ACTIVE'
+  block:
+    - name: Check the certificate files
+      ansible.builtin.include_tasks: validate.yml
+
+    - name: Install the certificate
+      ansible.builtin.include_tasks: install.yml
+
+    - name: Check the served certificate
+      ansible.builtin.include_tasks: verify.yml
+      when: bigip_certificate_renew_verify_endpoint | length > 0
